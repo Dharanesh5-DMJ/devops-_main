@@ -2,55 +2,53 @@
 pipeline {
     agent any
 
-    stages {
+    environment {
+        DOCKER_IMAGE = 'dmj05/simple-devops-webapp'
+    }
 
+    stages {
         stage('Checkout') {
             steps {
-                echo 'Downloading source code from GitHub'
                 checkout scm
             }
         }
 
-        stage('Maven Build') {
+        stage('Build and Test') {
             steps {
-                echo 'Building Java application'
-                sh 'mvn clean compile'
+                sh 'mvn clean test package'
             }
         }
 
-        stage('Unit Testing') {
+        stage('Build Docker Image') {
             steps {
-                echo 'Running unit tests'
-                sh 'mvn test'
-            }
-        }
-
-        stage('Package Application') {
-            steps {
-                echo 'Creating application JAR'
-                sh 'mvn package -DskipTests'
-            }
-        }
-
-        stage('Docker Build') {
-            steps {
-                echo 'Creating Docker image'
                 sh 'docker build -t simple-devops-webapp:latest .'
+                sh 'docker tag simple-devops-webapp:latest ${DOCKER_IMAGE}:latest'
+            }
+        }
+
+        stage('Push to Docker Hub') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-creds',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_PASS'
+                )]) {
+                    sh '''
+                        echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
+                        docker push ${DOCKER_IMAGE}:latest
+                        docker logout
+                    '''
+                }
             }
         }
     }
 
     post {
         success {
-            echo 'SUCCESS: All pipeline stages completed!'
+            echo 'Application successfully pushed to Docker Hub!'
         }
-
         failure {
-            echo 'FAILED: Check Jenkins Console Output'
-        }
-
-        always {
-            echo 'Pipeline execution finished'
+            echo 'Pipeline failed. Check console output.'
         }
     }
 }
