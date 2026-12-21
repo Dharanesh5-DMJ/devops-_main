@@ -20,7 +20,22 @@ pipeline {
             }
         }
 
-        // STAGE 3: BUILD DOCKER IMAGE
+        // STAGE 3: SONARQUBE ANALYSIS
+        stage('SonarQube Analysis') {
+            steps {
+                echo 'Starting SonarQube code analysis'
+
+                withSonarQubeEnv('SonarQube') {
+                    sh '''
+                        mvn sonar:sonar \
+                        -Dsonar.projectKey=simple-devops-webapp \
+                        -Dsonar.projectName=simple-devops-webapp
+                    '''
+                }
+            }
+        }
+
+        // STAGE 4: BUILD DOCKER IMAGE
         stage('Build Docker Image') {
             steps {
                 echo 'Building Docker image'
@@ -28,7 +43,7 @@ pipeline {
             }
         }
 
-        // STAGE 4: PUSH TO DOCKER HUB
+        // STAGE 5: PUSH TO DOCKER HUB
         stage('Push to Docker Hub') {
             steps {
                 withCredentials([usernamePassword(
@@ -49,7 +64,7 @@ pipeline {
             }
         }
 
-        // STAGE 5: AUTOMATIC EC2 DEPLOYMENT
+        // STAGE 6: AUTOMATIC EC2 DEPLOYMENT
         stage('Deploy to EC2') {
             steps {
                 echo 'Deploying latest Docker image to EC2'
