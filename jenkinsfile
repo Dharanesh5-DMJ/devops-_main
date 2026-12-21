@@ -3,6 +3,8 @@ pipeline {
     agent any
 
     stages {
+
+        // STAGE 1: CHECKOUT
         stage('Checkout') {
             steps {
                 echo 'Getting source code from GitHub'
@@ -10,6 +12,7 @@ pipeline {
             }
         }
 
+        // STAGE 2: BUILD AND TEST
         stage('Build and Test') {
             steps {
                 echo 'Building and testing Java application'
@@ -17,6 +20,7 @@ pipeline {
             }
         }
 
+        // STAGE 3: BUILD DOCKER IMAGE
         stage('Build Docker Image') {
             steps {
                 echo 'Building Docker image'
@@ -24,6 +28,7 @@ pipeline {
             }
         }
 
+        // STAGE 4: PUSH TO DOCKER HUB
         stage('Push to Docker Hub') {
             steps {
                 withCredentials([usernamePassword(
@@ -43,12 +48,40 @@ pipeline {
                 }
             }
         }
+
+        // STAGE 5: AUTOMATIC EC2 DEPLOYMENT
+        stage('Deploy to EC2') {
+            steps {
+                echo 'Deploying latest Docker image to EC2'
+
+                sh '''
+                    docker pull dmj05/simple-devops-webapp:latest
+
+                    docker stop simple-devops-app || true
+
+                    docker rm simple-devops-app || true
+
+                    docker run -d \
+                        --name simple-devops-app \
+                        --restart unless-stopped \
+                        -p 8070:8080 \
+                        dmj05/simple-devops-webapp:latest
+
+                    echo "Waiting for application to start..."
+                    sleep 10
+
+                    curl --fail http://127.0.0.1:8070/health
+                '''
+            }
+        }
     }
 
+    // POST BUILD ACTIONS
     post {
         success {
             echo 'CI/CD pipeline completed successfully!'
         }
+
         failure {
             echo 'Pipeline failed. Check the console output.'
         }
