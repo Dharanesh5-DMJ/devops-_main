@@ -2,27 +2,25 @@
 pipeline {
     agent any
 
-    environment {
-        DOCKER_IMAGE = 'dmj05/simple-devops-webapp'
-    }
-
     stages {
         stage('Checkout') {
             steps {
+                echo 'Getting source code from GitHub'
                 checkout scm
             }
         }
 
         stage('Build and Test') {
             steps {
+                echo 'Building and testing Java application'
                 sh 'mvn clean test package'
             }
         }
 
         stage('Build Docker Image') {
             steps {
+                echo 'Building Docker image'
                 sh 'docker build -t simple-devops-webapp:latest .'
-                sh 'docker tag simple-devops-webapp:latest ${DOCKER_IMAGE}:latest'
             }
         }
 
@@ -30,12 +28,16 @@ pipeline {
             steps {
                 withCredentials([usernamePassword(
                     credentialsId: 'dockerhub-creds',
-                    usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_PASS'
+                    usernameVariable: 'DOCKERHUB_USER',
+                    passwordVariable: 'DOCKERHUB_TOKEN'
                 )]) {
                     sh '''
-                        echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
-                        docker push ${DOCKER_IMAGE}:latest
+                        echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin
+
+                        docker tag simple-devops-webapp:latest "$DOCKERHUB_USER/simple-devops-webapp:latest"
+
+                        docker push "$DOCKERHUB_USER/simple-devops-webapp:latest"
+
                         docker logout
                     '''
                 }
@@ -45,10 +47,10 @@ pipeline {
 
     post {
         success {
-            echo 'Application successfully pushed to Docker Hub!'
+            echo 'CI/CD pipeline completed successfully!'
         }
         failure {
-            echo 'Pipeline failed. Check console output.'
+            echo 'Pipeline failed. Check the console output.'
         }
     }
 }
